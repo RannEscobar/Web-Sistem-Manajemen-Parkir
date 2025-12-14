@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Parkiran Motor Karyawan</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #6c757d;
+            --success-color: #28a745;
+            --danger-color: #dc3545;
+            --bg-light: #f8f9fa;
+            --bg-white: #ffffff;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg-light);
+            margin: 0;
+            padding: 0;
+            color: #343a40;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 40px auto;
+            padding: 20px;
+            background-color: var(--bg-white);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        h2 {
+            color: #495057;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+
+        .card {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            background-color: #fff;
+        }
+        
+        #history_table th {
+            background-color: var(--secondary-color);
+            color: var(--bg-white);
+        }
+
+        .form-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="text"] {
+            padding: 10px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            flex-grow: 1;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            white-space: nowrap;
+        }
+        
+        #btn_masuk {
+            background-color: var(--success-color);
+        }
+        #btn_masuk:hover {
+            background-color: #218838;
+        }
+        #btn_refresh_active, #btn_refresh_history {
+            background-color: var(--primary-color);
+            margin-bottom: 15px;
+        }
+        #btn_refresh_active:hover, #btn_refresh_history:hover {
+            background-color: #0056b3;
+        }
+        
+        .data-table {
+            width: 100%;
+            margin-top: 20px;
+            border: 1px solid #dee2e6;
+            box-shadow: 0 2px 4px rgba(0,0,0,.05);
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 14px;
+        }
+
+        th {
+            background-color: var(--primary-color);
+            color: var(--bg-white);
+            font-weight: 600;
+        }
+        
+        .action-btns button {
+            margin-right: 5px;
+            padding: 6px 10px;
+            font-size: 13px;
+        }
+        .btn-keluar {
+            background-color: var(--danger-color);
+        }
+        .btn-keluar:hover {
+            background-color: #c82333;
+        }
+        .btn-delete {
+            background-color: var(--secondary-color);
+        }
+        .btn-delete:hover {
+            background-color: #5a6268;
+        }
+
+        #pesan_masuk {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        .show-message {
+            display: block !important;
+        }
+        .status-parkir { color: var(--success-color); font-weight: bold; }
+        .status-keluar { color: var(--secondary-color); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sistem Manajemen Parkiran Karyawan</h1>
+        
+        <div class="card">
+            <h2>Masuk Parkir</h2>
+            <div class="form-group">
+                <input type="text" id="plat_nomor" placeholder="Plat Nomor (Contoh: B 1234 ABC)">
+                <input type="text" id="jenis_motor" placeholder="Jenis Motor">
+                <button id="btn_masuk" onclick="motorMasuk()">Parkir Sekarang</button>
+            </div>
+            <p id="pesan_masuk"></p>
+        </div>
+
+        <div class="card">
+            <h2>Daftar Motor yang Sedang Parkir</h2>
+            <button id="btn_refresh_active" onclick="fetchActiveParking()">Refresh Parkir Aktif</button>
+            <table id="active_parking_table" class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Plat Nomor</th>
+                        <th>Jenis Motor</th>
+                        <th>Waktu Masuk</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2 style="color: var(--secondary-color);">Riwayat Motor Masuk/Keluar</h2>
+            <button id="btn_refresh_history" onclick="fetchHistory()">Refresh Riwayat</button>
+            <table id="history_table" class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Plat Nomor</th>
+                        <th>Waktu Masuk</th>
+                        <th>Waktu Keluar</th>
+                        <th>Status</th>
+                        <th>Aksi (Hapus)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api/parkir/';
+
+        function showMessage(message, isError = false) {
+            const pesanElement = document.getElementById('pesan_masuk');
+            pesanElement.textContent = message;
+            pesanElement.style.backgroundColor = isError ? '#f8d7da' : '#d4edda';
+            pesanElement.style.color = isError ? '#721c24' : '#155724';
+            pesanElement.classList.add('show-message');
+            setTimeout(() => {
+                pesanElement.classList.remove('show-message');
+            }, 5000);
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp) return '-';
+            const date = new Date(timestamp);
+            const timePart = date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const datePart = date.toLocaleDateString('id-ID');
+            return `${datePart} ${timePart}`;
+        }
+
+        async function motorMasuk() {
+            const platNomor = document.getElementById('plat_nomor').value;
+            const jenisMotor = document.getElementById('jenis_motor').value;
+            
+            if (!platNomor || !jenisMotor) {
+                showMessage('Plat Nomor dan Jenis Motor wajib diisi.', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(API_URL + 'masuk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plat_nomor: platNomor, jenis_motor: jenisMotor })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage(`SUCCESS: Motor ${data.data.plat_nomor} masuk dengan ID: ${data.data.id_parkir}`);
+                    document.getElementById('plat_nomor').value = '';
+                    document.getElementById('jenis_motor').value = '';
+                    fetchActiveParking();
+                    fetchHistory();
+                } else {
+                    showMessage(`ERROR: ${data.message || 'Gagal memasukkan data. (Cek Server Log)'}`, true);
+                }
+            } catch (error) {
+                showMessage(`ERROR Jaringan: Pastikan server (server.js) berjalan.`, true);
+            }
+        }
+
+        async function motorKeluar(id, platNomor) {
+            if (!confirm(`Motor ${platNomor} (ID ${id}) akan dicatat keluar. Lanjutkan?`)) return;
+
+            try {
+                const response = await fetch(API_URL + 'keluar/' + id, {
+                    method: 'PUT'
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    alert(`Motor ${platNomor} berhasil keluar. Status diubah.`);
+                    fetchActiveParking();
+                    fetchHistory();
+                } else {
+                    alert(`Gagal mencatat keluar: ${data.message}`);
+                }
+            } catch (error) {
+                alert('ERROR Jaringan saat mencatat keluar.');
+            }
+        }
+
+        async function hapusData(id) {
+            if (!confirm(`Hapus data motor ID ${id} dari riwayat? Ini akan menghapus data secara permanen.`)) return;
+
+            try {
+                const response = await fetch(API_URL + id, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    alert(`Data ID ${id} berhasil dihapus.`);
+                    fetchActiveParking();
+                    fetchHistory();
+                } else {
+                    const data = await response.text();
+                    alert(`Gagal menghapus: ${data}`);
+                }
+            } catch (error) {
+                alert('ERROR Jaringan saat menghapus data.');
+            }
+        }
+
+        async function fetchActiveParking() {
+            const tbody = document.querySelector('#active_parking_table tbody');
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">Mengambil data...</td></tr>';
+
+            try {
+                const response = await fetch(API_URL + 'semua');
+                if (!response.ok) throw new Error('Gagal mengambil data aktif');
+                
+                const motors = await response.json();
+
+                tbody.innerHTML = ''; 
+
+                if (motors.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--secondary-color);">Tidak ada motor yang sedang parkir aktif.</td></tr>';
+                    return;
+                }
+
+                motors.forEach(motor => {
+                    const row = tbody.insertRow();
+                    row.insertCell().textContent = motor.id_parkir;
+                    row.insertCell().textContent = motor.plat_nomor;
+                    row.insertCell().textContent = motor.jenis_motor;
+                    row.insertCell().textContent = formatTime(motor.waktu_masuk);
+
+                    const actionCell = row.insertCell();
+                    actionCell.classList.add('action-btns');
+                    
+                    const keluarBtn = document.createElement('button');
+                    keluarBtn.textContent = 'Motor Keluar';
+                    keluarBtn.classList.add('btn-keluar');
+                    keluarBtn.onclick = () => motorKeluar(motor.id_parkir, motor.plat_nomor);
+                    actionCell.appendChild(keluarBtn);
+                });
+
+            } catch (error) {
+                tbody.innerHTML = `<tr><td colspan="5" style="color: var(--danger-color); text-align: center;">Gagal mengambil data aktif. Server mati?</td></tr>`;
+            }
+        }
+
+        async function fetchHistory() {
+            const tbody = document.querySelector('#history_table tbody');
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Mengambil data riwayat...</td></tr>';
+
+            try {
+                const response = await fetch(API_URL + 'riwayat');
+                if (!response.ok) throw new Error('Gagal mengambil data riwayat');
+                
+                const motors = await response.json();
+
+                tbody.innerHTML = ''; 
+
+                if (motors.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--secondary-color);">Riwayat parkir masih kosong.</td></tr>';
+                    return;
+                }
+
+                motors.forEach(motor => {
+                    const row = tbody.insertRow();
+                    row.insertCell().textContent = motor.id_parkir;
+                    row.insertCell().textContent = motor.plat_nomor;
+                    row.insertCell().textContent = formatTime(motor.waktu_masuk);
+                    row.insertCell().textContent = formatTime(motor.waktu_keluar);
+                    
+                    const statusCell = row.insertCell();
+                    statusCell.textContent = motor.status;
+                    statusCell.classList.add(motor.status === 'Parkir' ? 'status-parkir' : 'status-keluar');
+
+                    const actionCell = row.insertCell();
+                    actionCell.classList.add('action-btns');
+                    
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.textContent = 'Hapus';
+                    deleteBtn.classList.add('btn-delete');
+                    deleteBtn.onclick = () => hapusData(motor.id_parkir);
+                    actionCell.appendChild(deleteBtn);
+                });
+
+            } catch (error) {
+                tbody.innerHTML = `<tr><td colspan="6" style="color: var(--danger-color); text-align: center;">Gagal mengambil riwayat. Server mati?</td></tr>`;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchActiveParking();
+            fetchHistory();
+        });
+    </script>
+</body>
+</html>
